@@ -1,11 +1,8 @@
-# Python version of the EEGLAB functions used in the MATLAB scripts: firfilt,
-# eeg_interp and the clean_rawdata plugin (EEGLAB 2023.1).
-#
 # Translated from the original code by Christian Kothe and others, SCCN, UC San Diego,
 # released under the GNU GPL, which also applies to this file. asr_process is
 # Copyright (C) 2013 The Regents of the University of California, for educational,
 # research and non-profit use, see ASR_NOTICE.txt.
-#
+
 # data is channels x samples, and only 128 Hz is supported.
 import numpy as np
 from scipy import linalg, signal
@@ -23,17 +20,16 @@ MAX_MEM = 64 * 1024 * 1024  # EEGLAB default, sets the number of blocks
 
 
 def mround(x):
-    # MATLAB rounds 0.5 up, numpy rounds it to even
+    # MATLAB rounds 0.5 up
     return np.floor(np.asarray(x) + 0.5).astype(int)
 
 
 def mrange(start, step, stop):
-    # start:step:stop
     n = int(np.floor((stop - start) / step + 1e-10)) + 1
     return start + step * np.arange(max(n, 0))
 
 
-# ---------- pop_eegfiltnew ----------
+# pop_eegfiltnew
 def eegfiltnew(data, fs, lo, hi, notch):
     # pop_eegfiltnew(EEG, lo, hi, [], notch)
     nyq = fs / 2
@@ -63,7 +59,7 @@ def eegfiltnew(data, fs, lo, hi, notch):
     return signal.oaconvolve(padded, b[None, :], mode="valid", axes=1)
 
 
-# ---------- clean_channels ----------
+# clean channels
 def flat_channels(data, fs, max_seconds=5):
     bad = np.zeros(len(data), bool)
     for c, x in enumerate(data):
@@ -92,8 +88,7 @@ def _spline_weights(src, dest):
     return design @ np.linalg.pinv(c)[:, :-1]
 
 
-def noisy_channels(data, fs, xyz, min_corr, line_crit, max_broken=0.5,
-                   num_samples=50):
+def noisy_channels(data, fs, xyz, min_corr, line_crit, max_broken=0.5, num_samples=50):
     # clean_channels: finds channels with line noise, or that do not correlate with
     # what the other channels predict
     nch, n = data.shape
@@ -143,7 +138,7 @@ def noisy_channels(data, fs, xyz, min_corr, line_crit, max_broken=0.5,
     return removed
 
 
-# ---------- ASR ----------
+# ASR calibration and processing
 def fit_eeg_distribution(x, min_clean=0.25, max_dropout=0.1):
     # mean and standard deviation of the clean part of x
     lo, hi = 0.022, 0.6
@@ -297,7 +292,7 @@ def clean_artifacts(data, fs, xyz, burst=10, line=4, channel=0.6):
     return asr_process(data, fs, state), kept
 
 
-# ---------- pop_interp ----------
+# pop_interpolate
 def interpolate_channels(data, kept, xyz):
     # pop_interp with the spherical method
     if kept.all():

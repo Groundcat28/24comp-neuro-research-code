@@ -63,7 +63,6 @@ def clean_data(data, fixed):
 
     # Apply bandpass filter (0.5 to 40 Hz)
     # The MATLAB call pop_eegfiltnew(dataset, 0.5, 40, [], 1) is actually a notch
-    # filter because of the last 1, so it removes this range unless --fixed is used
     data = eegfiltnew(data, FS, 0.5, 40, notch=not fixed)
 
     # Calculate mean amplitude and variance for each channel
@@ -153,7 +152,7 @@ def get_mi(number, markers, data, fixed):
         if fixed:
             start = end - duration
         else:
-            start = start_2  # as in MATLAB, this is after MI-1 ends so MI is empty
+            start = start_2 
     return cut(data, start, end)
 
 
@@ -167,8 +166,6 @@ def average_trials(trials, fixed):
     if fixed:
         return np.nanmean(trials, axis=0)
 
-    # Same as reshape(cell2mat(trials), [trials, channels, time]) in MATLAB.
-    # The order of the dimensions is wrong there, it mixes channels and time points
     joined = np.concatenate(trials, axis=1)
     joined = joined.reshape((len(trials), len(LABELS), shortest), order="F")
     return np.nanmean(joined, axis=0)

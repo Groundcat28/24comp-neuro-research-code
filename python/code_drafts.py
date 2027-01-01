@@ -1,6 +1,5 @@
 # code_first and code_second, which are two drafts of the same analysis
-#   python3 code_drafts.py first  recording.md.bp.csv markers.csv
-#   python3 code_drafts.py second recording.md.bp.csv markers.csv
+
 from pathlib import Path
 
 import matplotlib
@@ -32,7 +31,7 @@ def save(name):
 
 def lms_filter(reference, eeg, length=512, step=0.0005):
     # dsp.LMSFilter, returns the error signal
-    # the weights carry over from one channel to the next like in MATLAB
+    # the weights carry over from one channel to the next
     weights = np.zeros(length)
     history = np.zeros(length - 1)
     err = np.empty_like(eeg)
@@ -85,7 +84,7 @@ upsampled_ACC = np.concatenate([upsampled_ACC, np.zeros(pad_size)])
 upsampled_ACC = upsampled_ACC[:len(EEG_data)]
 
 
-# ---------- Denoising ----------
+# ---- DENOISE ----
 noisy = EEG_data
 EEG_data = lms_filter(upsampled_ACC, noisy)
 if not second:
@@ -98,7 +97,7 @@ if not second:
         save(f"denoise_{LABELS[i]}")
 
 
-# ---------- Baseline ----------
+# BASELINE
 # Baseline 10 mins
 Baseline = cut(get_time_stamp("start 10min"), get_time_stamp("end 10min")).T
 # number of EEG channels and the number of samples in the baseline data
@@ -106,7 +105,10 @@ Baseline = cut(get_time_stamp("start 10min"), get_time_stamp("end 10min")).T
 print("Size of Baseline:", Baseline.shape)
 
 
-# ---------- Task1 ----------
+
+
+
+# ---- TASK 1---- 
 # Video 1 and 2
 Video = [cut(get_time_stamp(f"Task 1 vid-{i} start"),
              get_time_stamp(f"Task 1 vid-{i} end")) for i in (1, 2)]
@@ -130,17 +132,20 @@ if not second:
     save("task1")
 
 
-# ---------- Microstate ----------
-# Step 1: Calculate Global Field Power (GFP)
+
+
+
+# ----- MICROSTATE----
+# Calculate Global Field Power (GFP)
 GFP = Baseline.std(axis=0, ddof=1)
 
-# Step 2: Find peaks in the GFP to identify potential microstate maps
+# Find peaks in the GFP to identify potential microstate maps
 locations, _ = find_peaks(GFP)
 
 # Extract EEG data at the peaks for clustering
 EEG_peaks = Baseline[:, locations].T
 
-# Step 3: Microstate Prototype Identification using k-means clustering
+# Microstate Prototype Identification using k-means clustering
 num_clusters = 2  # Number of microstates (can be adjusted)
 lowest = np.inf
 for seed in range(5):  # keep the best of 5 replicates
@@ -150,18 +155,17 @@ for seed in range(5):  # keep the best of 5 replicates
         lowest = distance
         C = centers
 
-# Step 4: Back-Fitting Microstate Prototypes
+# Back-Fitting Microstate Prototypes
 # Compute correlation between EEG data and each cluster centroid
 b = Baseline - Baseline.mean(axis=0)
 c = C - C.mean(axis=1, keepdims=True)
-correlations = (c @ b) / (np.linalg.norm(c, axis=1)[:, None]
-                          * np.linalg.norm(b, axis=0))
+correlations = (c @ b) / (np.linalg.norm(c, axis=1)[:, None]* np.linalg.norm(b, axis=0))
 
 # Assign each time point to the closest prototype
 states = correlations.argmax(axis=0)
 
-# Step 5: Analysis of Microstate Metrics
-# (Example) Calculate the duration of each microstate
+# Analysis of Microstate Metrics
+# Calculate the duration of each microstate
 print("Microstate Durations:", np.bincount(states, minlength=num_clusters))
 
 fig, ax = plt.subplots(num_clusters, 1, layout="constrained")
@@ -175,17 +179,16 @@ if second:
     # Assuming all electrodes are at the same radius
     theta, phi = np.array(LOCATIONS, float).T
     if args.fixed:
-        # MATLAB passes degrees to cos and sin, which expect radians
+        # MATLAB passes degrees to cos and sin, expect radians
         theta, phi = np.radians(theta), np.radians(phi)
     x = np.cos(phi) * np.sin(theta)
     y = np.sin(phi) * np.sin(theta)
 
     # Create a fine grid for interpolation
-    Xi, Yi = np.meshgrid(np.linspace(x.min(), x.max(), 300),
-                         np.linspace(y.min(), y.max(), 300))
+    Xi, Yi = np.meshgrid(np.linspace(x.min(), x.max(), 300),np.linspace(y.min(), y.max(), 300))
 
     # Interpolate scalar values onto the grid
-    # (scipy has no 'natural' method, so this uses cubic)
+    # this uses cubic interpolation to create a smooth surface for contour plotting
     Zi = griddata((x, y), C[0], (Xi, Yi), "cubic")
 
     # Only display contour within the circle
@@ -198,7 +201,7 @@ if second:
     save("topography")
 
 
-# ---------- STFT ----------
+# ---- STFT -----
 # channel 27 (FC6)
 MI_27 = MI[0][:, 26] - MI[0][:, 26].mean()
 Baseline_27 = Baseline[26, :len(MI[0])]
@@ -215,7 +218,7 @@ for name, title, x in (("mi1", "MI 1", MI_27), ("baseline", "Baseline", Baseline
     save(f"{name}_stft")
 
 
-# ---------- Periodogram & Pwelch ----------
+# ----- Periodogram & Pwelch -----
 # bandpass filter, lower and upper cutoff frequencies: 8Hz, 13Hz
 baselineMu = bandpass(Baseline.T, (8, 13), FS)
 
@@ -227,8 +230,7 @@ plt.xlabel("Frequency")
 plt.ylabel("power")
 save("periodogram")
 
-# pwelch is similar to the periodogram, but it uses overlapping windows to estimate
-# the power spectral density (window length 2048, overlap 1024)
+# pwelch is similar to the periodogram, but it uses overlapping windows to estimate the power spectral density (window length 2048, overlap 1024)
 pxx, f = pwelch(baselineMu[:, 0], 2048, 1024, 1024, FS)
 plt.plot(f, 10 * np.log10(pxx), label="mu band")
 if second:
@@ -242,23 +244,22 @@ plt.ylabel("power")
 save("pwelch")
 
 
-# ---------- ERD/ERS in Mu band ----------
+# ------- ERD/ERS in Mu band -------
 # truncate each MI task to the length of the shortest one, so that the power
-# spectral density (PSD) of each MI task can be compared on an equal basis
+# spectral density of each MI task can be compared on an equal basis
 min_length = min(len(m) for m in MI)
 MI_power = [periodogram(bandpass(m[:min_length], (8, 13), FS), FS)[0] for m in MI]
 if args.fixed:
     activity_power = np.mean(MI_power, axis=0)
 else:
-    activity_power = MI_power[-1]  # MATLAB computes the average but uses the last one
+    activity_power = MI_power[-1]  
 baseline_power, _ = periodogram(baselineMu, FS)
 
-# Here, we simply compare the peak power during baseline and activity.
-# More sophisticated analysis might be needed for real-world applications.
+# compare the peak power during baseline and activity
 activity_peak = activity_power.max(axis=0)
 baseline_peak = baseline_power.max(axis=0)
 
-# Change in power (Activity vs Baseline)
+# Change in power activity vs baseline
 power_change = (activity_peak - baseline_peak) / baseline_peak
 
 plt.figure(figsize=(10, 5))

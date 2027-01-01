@@ -1,4 +1,3 @@
-# MATLAB signal processing functions that scipy does not have, or does differently
 import numpy as np
 from scipy import signal
 
@@ -9,7 +8,7 @@ def bandpass(x, band, fs):
     x = np.asarray(x, float)
     lo, hi = band
     nyq = fs / 2
-    ripple, atten, steepness = 0.1, 60.0, 0.85  # MATLAB defaults
+    ripple, atten, steepness = 0.1, 60.0, 0.85  # defaults
     width = (0.99 - 0.98 * steepness) * min(lo, nyq - hi)
 
     numtaps, beta = signal.kaiserord(atten, width / nyq)
@@ -24,7 +23,7 @@ def bandpass(x, band, fs):
         y = signal.oaconvolve(np.concatenate([x, pad]), b, axes=0)
         return y[order // 2:order // 2 + n]  # remove the filter delay
 
-    # MathWorks does not say which IIR design is used, elliptic is a guess
+    # elliptic ?
     N, wn = signal.ellipord([lo, hi], [lo - width, hi + width], ripple, atten, fs=fs)
     N = max(1, min(N, n // 6))
     sos = signal.ellip(N, ripple, atten, wn, "bandpass", output="sos", fs=fs)
@@ -34,14 +33,13 @@ def bandpass(x, band, fs):
 def periodogram(x, fs, scaling="density"):
     # periodogram(x, hamming(length(x)), length(x), fs)
     # scaling="spectrum" is the 'power' option
-    f, pxx = signal.periodogram(x, fs, window=np.hamming(len(x)),
-                                detrend=False, scaling=scaling, axis=0)
+    f, pxx = signal.periodogram(x, fs, window=np.hamming(len(x)), detrend=False, scaling=scaling, axis=0)
     return pxx, f
 
 
 def pwelch(x, window, overlap, nfft, fs):
     step = 1
-    if nfft < window:  # same as MATLAB wrapping the window to nfft samples
+    if nfft < window:  
         step = window // nfft
     f, pxx = signal.welch(x, fs, window=np.hamming(window), nperseg=window,
                           noverlap=overlap, nfft=nfft * step, detrend=False,

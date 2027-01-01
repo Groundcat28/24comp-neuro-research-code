@@ -1,7 +1,6 @@
 import argparse
 from pathlib import Path
 
-# change these to your own folders
 DATA_DIR = Path("~/Desktop/ISEF/Data").expanduser()       # all subject folders
 GROUP_DIR = Path("~/Desktop/EEG New Data").expanduser()   # Dancer, Novice, Skater
 
